@@ -6,9 +6,9 @@ import top.easelink.lcg.ui.main.discover.model.RankListModel
 import top.easelink.lcg.ui.main.discover.model.RankModel
 import top.easelink.lcg.ui.main.discover.source.RankType
 
-/**
- * 发现页（热榜排行）解析收口：纯 DOM -> model 映射。
- */
+
+
+
 
 fun parseRankModelInfo(document: Document, rankType: RankType): RankListModel {
     val time = document.selectFirst("div.notice")?.text().orEmpty()

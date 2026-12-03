@@ -6,10 +6,10 @@ import org.jsoup.nodes.Element
 import top.easelink.lcg.ui.main.model.BlockException
 import top.easelink.lcg.ui.main.source.model.PreviewPost
 
-/**
- * 帖子详情 / 预览 / 正文清洗解析收口：纯 DOM -> model 映射。
- * 楼层组合仍由远程数据源编排，本文件只负责字段提取与正文 HTML 清洗。
- */
+
+
+
+
 
 const val USER_NAME = "name"
 const val USER_AVATAR = "avatar"
@@ -27,18 +27,18 @@ fun getReplyAddUrl(document: Document): List<String> {
     return list
 }
 
-/** 楼层容器 id（post_<pid>）顺序，与 td[rowspan] 楼层顺序一致。 */
+
 fun getPostIds(document: Document): List<String> =
     document.select("div[id^=post_]").mapNotNull { element ->
         element.id().removePrefix("post_").takeIf { it.isNotEmpty() }
     }
 
-/**
- * 按楼层 pid 归集"支持/点赞"链接。
- *
- * 已赞过的楼层站点不再输出 a.replyadd，旧实现按位置拼成一个列表会整体错位，
- * 导致点赞落到错误楼层；按容器取 href 才能保证 pid 与链接一一对应。
- */
+
+
+
+
+
+
 fun getReplyAddUrlMap(document: Document): Map<String, String> {
     val map = HashMap<String, String>()
     document.select("div[id^=post_]").forEach { post ->
@@ -48,7 +48,7 @@ fun getReplyAddUrlMap(document: Document): Map<String, String> {
             ?.takeIf { it.isNotBlank() }
             ?.let { map[pid] = it }
     }
-    // 首楼的支持按钮可能挂在页面级 #recommend_add 上，归属第一楼
+    
     document.getElementById("recommend_add")?.attr("href")
         ?.takeIf { it.isNotBlank() }
         ?.let { href -> getPostIds(document).firstOrNull()?.let { map.putIfAbsent(it, href) } }

@@ -29,13 +29,13 @@ class MeViewModel : ViewModel() {
         val hasCredential = LCGCookieJar.hasLoginCredential()
 
         if (!hasCredential) {
-            // 无成对凭证：清除陈旧登录标记，进入游客态
+            
             if (UserDataRepo.isLoggedIn) UserDataRepo.isLoggedIn = false
             _uiState.value = PageUiState.Empty
             return
         }
 
-        // 持有凭证：先展示本地缓存资料，整页进入加载态等待远程解析结果
+        
         if (UserDataRepo.isLoggedIn) {
             UserDataRepo.updateUserInfo(
                 UserInfo(
@@ -61,7 +61,7 @@ class MeViewModel : ViewModel() {
                         UserDataRepo.isLoggedIn = false
                         _uiState.value = PageUiState.Empty
                     } else {
-                        // 持有凭证但未解析到用户信息，保留 CK；按错误态展示并允许重试
+                        
                         Timber.w("【安全防御】持有凭证但未解析到用户信息，保留 CK")
                         _uiState.value = PageUiState.Error(
                             AntiScrapingException(),

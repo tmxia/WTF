@@ -5,11 +5,11 @@ import org.jsoup.nodes.Element
 import top.easelink.lcg.ui.main.source.model.ArticleEntity
 import top.easelink.lcg.utils.toTimeStamp
 
-/**
- * 收藏列表解析收口：纯 DOM -> ArticleEntity 映射。
- * 容器 id 在不同皮肤/版本上不一致，因此先按 #favorite_ul 取行，
- * 取不到时退化为"带删除链接 a.y 的 li"，避免整页解析不到直接判定为"收藏为空"。
- */
+
+
+
+
+
 fun parseFavorites(doc: Document): List<ArticleEntity> {
     val rows: List<Element> = doc.getElementById("favorite_ul")?.children()
         ?.takeIf { it.isNotEmpty() }

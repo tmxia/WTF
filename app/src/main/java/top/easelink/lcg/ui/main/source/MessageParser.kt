@@ -8,12 +8,12 @@ import top.easelink.lcg.ui.main.model.Conversation
 import top.easelink.lcg.ui.main.model.NotificationModel
 import top.easelink.lcg.ui.main.model.SystemNotification
 
-/**
- * 消息域解析收口：纯 DOM -> model 映射，不持有 ViewModel 状态。
- * 站点改版时只需调整本文件的选择器，会话/通知 ViewModel 业务代码不动。
- */
 
-/** 私信会话列表解析结果：formhash 供后续翻页提交使用，会话列表供 UI 渲染。 */
+
+
+
+
+
 data class ConversationPage(
     val formHash: String?,
     val conversations: List<Conversation>

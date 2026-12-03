@@ -7,12 +7,12 @@ import top.easelink.lcg.ui.main.follow.model.FeedInfo
 import top.easelink.lcg.ui.main.follow.model.FollowInfo
 import top.easelink.lcg.ui.main.follow.model.FollowResult
 
-/**
- * 关注域解析收口：纯 DOM / XML -> model 映射，不持有 ViewModel 状态。
- * 站点改版时只需调整本文件选择器，关注流/关注列表 ViewModel 业务代码不动。
- */
 
-/** 关注流解析结果：valid 表示响应非 "false"（与原 parseFeeds 返回语义一致），feeds 为动态列表。 */
+
+
+
+
+
 data class FeedPage(
     val valid: Boolean,
     val feeds: List<FeedInfo>

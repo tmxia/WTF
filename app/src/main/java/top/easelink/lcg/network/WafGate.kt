@@ -12,7 +12,7 @@ internal object WafGate {
     private val lock = Any()
 
     suspend fun awaitVerification(): String? {
-        // [ARCH-PHASE-8] 并发防抖：如果已经有协程在等待，直接复用，避免被后来的请求覆盖
+        
         val deferred = synchronized(lock) {
             val existing = pendingVerification
             if (existing != null && !existing.isCompleted) {
@@ -31,7 +31,7 @@ internal object WafGate {
                     pendingVerification = null
                 }
             }
-            // 通知所有共享这个 deferred 的协程超时
+            
             deferred.complete(null)
             null
         }
@@ -40,7 +40,7 @@ internal object WafGate {
     fun complete(cookieHeader: String?) {
         val deferred = synchronized(lock) {
             val d = pendingVerification
-            pendingVerification = null // 提前清理，允许后续请求重新触发验证
+            pendingVerification = null 
             d
         }
         

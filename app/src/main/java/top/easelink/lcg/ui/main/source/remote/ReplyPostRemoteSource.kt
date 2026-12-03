@@ -6,9 +6,9 @@ import top.easelink.lcg.ui.main.source.parseReplyForm
 import top.easelink.lcg.utils.WebsiteConstant.CHECK_RULE_URL
 import top.easelink.lcg.utils.WebsiteConstant.SERVER_BASE_URL
 
-/**
- * 回复提交远程数据源：表单获取、规则校验、发帖请求编排收口于此；ViewModel 只负责状态调度。
- */
+
+
+
 object ReplyPostRemoteSource {
 
     suspend fun sendReply(query: String?, content: String): Boolean {

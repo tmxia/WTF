@@ -76,7 +76,7 @@ internal object SearchAntiDefense {
         return true
     }
 
-    // [ARCH-PHASE-4] 增加明确的冻结异常，方便 UI 层捕获并友好提示
+    
     class SearchFrozenException(message: String) : Exception(message)
     fun checkFrozen() {
         if (isFrozen()) {
@@ -103,7 +103,7 @@ internal object SearchAntiDefense {
         code == 403 || code == 418 || code == 429 || code == 514
 
     fun isWafPage(html: String?): Boolean {
-        // [ARCH-PHASE-1] 统一收口到 WafSolver
+        
         return top.easelink.lcg.utils.WafSolver.isWafPage(html)
     }
 

@@ -11,13 +11,13 @@ import top.easelink.lcg.ui.main.source.model.PreviewPost
 import top.easelink.lcg.ui.main.source.remote.ArticlesRemoteDataSource
 import top.easelink.lcg.ui.main.source.FavoriteSnapshot
 
-/**
- * 文章 / 收藏域薄 Repository 门面：组合远程、本地与收藏远程数据源。
- * ViewModel 只依赖本门面，不直接持有 object 数据源；双写判定、UI 状态编排仍留在 ViewModel。
- */
+
+
+
+
 object ArticlesRepository {
 
-    // ---- 远程文章 / 详情 / 预览 ----
+    
 
     suspend fun getForumArticles(query: String, processThreadList: Boolean): ForumPage? =
         ArticlesRemoteDataSource.getForumArticles(query, processThreadList)
@@ -34,7 +34,7 @@ object ArticlesRepository {
     suspend fun replyAdd(url: String): LikeActionResult =
         ArticlesRemoteDataSource.replyAdd(url)
 
-    // ---- 收藏远程 ----
+    
 
     suspend fun addFavoriteRemote(threadId: String, formHash: String): Boolean =
         ArticlesRemoteDataSource.addFavorites(threadId, formHash)
@@ -44,11 +44,11 @@ object ArticlesRepository {
 
     suspend fun getRemoteFavorites(): List<ArticleEntity> =
         FavoriteDataSource.getAllRemoteFavorites().also { list ->
-            // 拉取远端收藏的同时刷新快照，供详情页判断收藏状态
+            
             FavoriteSnapshot.update(list.map { it.url })
         }
 
-    // ---- 收藏本地 ----
+    
 
     suspend fun getAllLocalFavorites(): List<ArticleEntity> =
         ArticlesLocalDataSource.getAllFavoriteArticles()
@@ -68,10 +68,10 @@ object ArticlesRepository {
     suspend fun isLocalFavorite(id: String): Boolean =
         ArticlesLocalDataSource.isArticleInFavorites(id)
 
-    /**
-     * 以网站收藏为准：远端拉取成功时整体覆盖本地，网站侧删除的条目才会一并消失。
-     * 本地新增、尚未成功同步到网站（delUrl 为空）的条目保留，避免一次同步把它们清掉。
-     */
+    
+
+
+
     suspend fun syncRemoteFavorites(): List<ArticleEntity> {
         val remote = getRemoteFavorites()
         val localOnly = getAllLocalFavorites()
@@ -84,7 +84,7 @@ object ArticlesRepository {
         return getAllLocalFavorites()
     }
 
-    /** 按收藏列表中站点给出的删除链接取消收藏（含 tid/formhash，无需再解析）。 */
+    
     suspend fun removeFavoriteByDelUrl(delUrl: String): Boolean =
         ArticlesRemoteDataSource.removeFavoriteByUrl(delUrl)
 }

@@ -209,21 +209,21 @@ fun ForumArticlesScreen(
                 beyondBoundsPageCount = 1
             ) { page ->
 
-                // [ARCH-PHASE-14] 使用 rememberSaveable 确保列表滚动位置在横竖屏切换或后台恢复时不丢失
+                
                 val pageListState = androidx.compose.runtime.saveable.rememberSaveable(saver = androidx.compose.foundation.lazy.LazyListState.Saver) { androidx.compose.foundation.lazy.LazyListState() }
                 LaunchedEffect(pageListState) {
                     snapshotFlow { pageListState.firstVisibleItemIndex == 0 && pageListState.firstVisibleItemScrollOffset == 0 }
                         .collect { isAtTop -> onScrollPositionChanged(isAtTop) }
                 }
 
-                // [ARCH-PHASE-14] 利用 rememberUpdatedState 避免因数据变化导致协程重启
+                
                 val currentIsLoading by rememberUpdatedState(isLoading)
                 val currentArticlesSize by rememberUpdatedState(articles.size)
                 val currentOnLoadMore by rememberUpdatedState(onLoadMore)
 
                 LaunchedEffect(pageListState) {
                     snapshotFlow { pageListState.layoutInfo.visibleItemsInfo.lastOrNull()?.index }
-                        .distinctUntilChanged() // 避免滑动时同一位置多次触发
+                        .distinctUntilChanged() 
                         .collect { lastIndex ->
                             if (!currentIsLoading && lastIndex != null && lastIndex >= currentArticlesSize - 3 && currentArticlesSize > 0) {
                                 currentOnLoadMore()

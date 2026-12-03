@@ -62,7 +62,7 @@ class WebViewActivity : AppCompatActivity() {
     private var mForceEnableJs = true
     private var isOpenLoginEvent = false
 
-    /** 登录完成只处理一次，避免 onPageCommitVisible / onPageFinished / JS 钩子三路重复触发。 */
+    
     private val loginHandled = java.util.concurrent.atomic.AtomicBoolean(false)
     private lateinit var profileViewModel: MeProfileViewModel
 
@@ -183,8 +183,8 @@ class WebViewActivity : AppCompatActivity() {
             lifecycleScope.launch(CalcPool + CoroutineExceptionHandler { _, e ->
                 Timber.e(e)
             }) {
-                // 这里只负责把站点提示（如登录失败原因）透出给用户，
-                // 登录是否完成由 Cookie 凭证判定，见 tryFinishLogin()。
+                
+                
                 runCatching {
                     Jsoup.parse(html).getElementById("messagetext")?.text()
                 }.getOrNull()?.takeIf { it.isNotBlank() }?.let { text ->
@@ -196,13 +196,13 @@ class WebViewActivity : AppCompatActivity() {
         }
     }
 
-    /**
-     * 登录完成判定统一入口。
-     *
-     * 旧实现依赖页面上是否存在 `div.avt`（头像）来判断登录成功，站点改版/重定向到中转页时
-     * 经常命中不了，于是“网页里已经登录成功、App 却停在原地不返回”。
-     * 现在以 Cookie 凭证（auth + saltkey 成对）为唯一判据：只要有凭证，就代表会话真的拿到了。
-     */
+    
+
+
+
+
+
+
     private fun tryFinishLogin(url: String?) {
         if (!isOpenLoginEvent || loginHandled.get()) return
 
@@ -211,7 +211,7 @@ class WebViewActivity : AppCompatActivity() {
         LCGCookieJar.syncFromWebView(SERVER_BASE_URL)
 
         if (!LCGCookieJar.hasLoginCredential()) {
-            // 还没登录完成（登录页 / 错误页 / 中转页），继续等待后续页面事件
+            
             return
         }
         if (!loginHandled.compareAndSet(false, true)) return
@@ -230,9 +230,9 @@ class WebViewActivity : AppCompatActivity() {
         showMessage(R.string.login_successfully)
 
         lifecycleScope.launch {
-            // 拉取资料失败绝不能阻断“回到主界面”：旧实现在这里没有兜底，
-            // 一旦请求抛异常（盾拦截 / 网络异常），后面的 startActivity + finish 就不会执行，
-            // 用户明明已经登录成功，却卡在网页里出不来。
+            
+            
+            
             val info = runCatching {
                 withContext(IOPool) { profileViewModel.fetchRemoteUserInfo() }
             }.onFailure {
@@ -337,7 +337,7 @@ class WebViewActivity : AppCompatActivity() {
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun updateWebViewSettingsLocal() {
-        // [ARCH-PHASE-5] 统一配置
+        
         WebViewConfigurator.setupStandardWebView(mWebView)
         mWebView.settings.apply {
             WebViewSecurityHelper.applyHardening(this)
@@ -428,8 +428,8 @@ class WebViewActivity : AppCompatActivity() {
             super.onPageFinished(view, url)
             setLoading(false)
             if (isOpenLoginEvent) {
-                // 登录页 POST 后跳转的落地页往往在 onPageCommitVisible 时 Cookie 尚未落盘，
-                // onPageFinished 再判定一次，避免“已登录但 App 不返回”。
+                
+                
                 syncLoginCookies(url)
                 tryFinishLogin(url)
             }

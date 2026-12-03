@@ -64,11 +64,11 @@ object UserDataRepo {
         AccountManager.setUserInfo(userInfo)
     }
 
-    /**
-     * 以网络层成对凭证（auth+saltkey）为准校正本地登录标记。
-     * jar 无有效会话时清除陈旧 SP 登录态并同步 AccountManager；持有凭证但本地未标记时不主动置 true，
-     * 凭证有效性仍以个人中心页面解析结果为准，避免误登。
-     */
+    
+
+
+
+
     fun reconcileWithJar() {
         if (!LCGCookieJar.hasLoginCredential() && isLoggedIn) {
             isLoggedIn = false
@@ -78,18 +78,18 @@ object UserDataRepo {
 
     fun clearAll() {
         Timber.w("【状态层】执行清空用户数据与Cookie (clearAll)")
-        // [ARCH-PHASE-3] 先清理底层凭证与数据
+        
         clearCookies()
-        // 点赞状态属于账号级数据，退出时一并清空，防止下个账号看到上个账号的已赞标记
+        
         top.easelink.lcg.ui.main.source.local.LikeStateStore.clear()
-        // 收藏网站快照同样是账号级数据
+        
         top.easelink.lcg.ui.main.source.FavoriteSnapshot.reset()
         SharedPreferencesHelper.getUserSp().edit { clear() }
         
-        // 最后再更新状态，触发 UI 刷新，确保 UI 刷新时底层数据已干净
+        
         updateUserInfo(UserInfo.getDefaultUserInfo())
         isLoggedIn = false
-        AccountManager.setSignedToday(false) // 显式重置签到状态
+        AccountManager.setSignedToday(false) 
     }
 
     @Suppress("UNCHECKED_CAST", "IMPLICIT_CAST_TO_ANY")

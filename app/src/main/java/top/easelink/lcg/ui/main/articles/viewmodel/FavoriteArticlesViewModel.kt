@@ -30,16 +30,16 @@ class FavoriteArticlesViewModel : ViewModel(), ArticleFetcher {
     private val _hasMore = MutableStateFlow(false)
     val hasMore: StateFlow<Boolean> = _hasMore.asStateFlow()
 
-    /** 读取网站收藏只看登录态：网站收藏是权威数据，进入页面就应该能拉到。 */
+    
     private fun canReadWeb(): Boolean = LCGCookieJar.hasLoginCredential()
 
-    /** 回写网站（删除/取消收藏）受"同步到网站"开关控制。 */
+    
     private fun canWriteWeb(): Boolean = AppConfig.syncFavorites && LCGCookieJar.hasLoginCredential()
 
     override fun fetchArticles(fetchType: ArticleFetcher.FetchType, callback: (Boolean) -> Unit) {
         when (fetchType) {
             ArticleFetcher.FetchType.FETCH_MORE -> {
-                // 远端收藏一次性拉全量，无更多页
+                
                 _hasMore.value = false
                 callback.invoke(false)
                 return
@@ -52,11 +52,11 @@ class FavoriteArticlesViewModel : ViewModel(), ArticleFetcher {
         _uiState.value = PageUiState.Loading
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                // 先给本地缓存，保证首屏即有内容
+                
                 val local = ArticlesRepository.getAllLocalFavorites()
                 publish(local)
 
-                // 再与网站 API 对齐：拉取远端收藏并整体覆盖本地，网站侧删除的条目同步消失
+                
                 if (canReadWeb()) {
                     runCatching { ArticlesRepository.syncRemoteFavorites() }
                         .onSuccess { synced ->
@@ -64,7 +64,7 @@ class FavoriteArticlesViewModel : ViewModel(), ArticleFetcher {
                             callback.invoke(synced.isNotEmpty())
                         }
                         .onFailure {
-                            // 远端失败（被盾 / 未登录 / 网络）时保留本地，不误清空，并把原因告知用户
+                            
                             Timber.w(it, "同步网站收藏失败，保留本地缓存")
                             showMessage(
                                 "网站收藏同步失败：" +
@@ -92,8 +92,8 @@ class FavoriteArticlesViewModel : ViewModel(), ArticleFetcher {
             try {
                 val local = ArticlesRepository.getAllLocalFavorites()
                 if (canWriteWeb() && local.isNotEmpty()) {
-                    // 逐条按站点删除链接取消收藏，任何一条失败都不清空本地，避免"本地没了网站还在"
-                    // delUrl 为空表示"仅本地收藏、未同步网站"，只需删本地；有 delUrl 的才需要回写站点
+                    
+                    
                     val failed = local.count { entity ->
                         entity.delUrl.isNotBlank() &&
                             !ArticlesRepository.removeFavoriteByDelUrl(entity.delUrl)

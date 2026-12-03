@@ -141,7 +141,7 @@ class ArticleViewModel : ViewModel(), ArticleAdapterListener {
                 }
 
                 if (response.postList.isNotEmpty()) {
-                    // 恢复本机已确认成功的点赞（服务端返回成功才落库，不是纯乐观态）
+                    
                     response.postList.forEach { post ->
                         if (!post.isLiked) {
                             post.isLiked = LikeStateStore.isLiked(post.pid ?: post.replyAddUrl)
@@ -199,7 +199,7 @@ class ArticleViewModel : ViewModel(), ArticleAdapterListener {
     }
 
     private fun handleFetchError(e: Exception) {
-        // [ARCH-PHASE-12] 修复日志转义符，并接入统一 ErrorHandler
+        
         Timber.e(e, "【业务层】详情请求异常: ${e.message}")
         Timber.e("【详情页】处理请求错误，类型: ${e.javaClass.simpleName}, 信息: ${e.message}")
         
@@ -213,7 +213,7 @@ class ArticleViewModel : ViewModel(), ArticleAdapterListener {
             }
             is NetworkException -> setArticleNotFound()
             else -> {
-                // 使用 ErrorHandler 统一翻译断网、超时、WAF 等异常
+                
                 showMessage(ErrorHandler.getFriendlyMessage(e))
             }
         }
@@ -229,14 +229,14 @@ class ArticleViewModel : ViewModel(), ArticleAdapterListener {
             try {
                 val result = ArticlesRepository.replyAdd(url)
                 Timber.d("【点赞】success=%s message=%s", result.success, result.message)
-                // 归属键：优先楼层 pid，取不到时退回点赞链接本身
+                
                 val likeKey = LikeRules.pidFromUrl(url) ?: url
                 if (result.success) {
                     LikeStateStore.markLiked(likeKey)
                     showMessage(result.message.ifBlank { "点赞成功" })
                     EventBus.getDefault().post(LikeSuccessEvent(url))
                 } else {
-                    // 站点明确报错（未登录/不能自赞/频率限制等）：撤销乐观置亮
+                    
                     showMessage(result.message.ifBlank { "点赞失败，请稍后重试" })
                     EventBus.getDefault().post(LikeFailedEvent(url))
                 }
@@ -259,7 +259,7 @@ class ArticleViewModel : ViewModel(), ArticleAdapterListener {
         currentJob = viewModelScope.launch(IOPool) {
             val localFav = ArticlesRepository.isLocalFavorite(url)
             var isFav = localFav
-            // 本地没有时再问网站：收藏按钮必须与网站状态一致，不能只信本地库
+            
             if (!isFav && LCGCookieJar.hasLoginCredential()) {
                 if (!FavoriteSnapshot.isFresh()) FavoriteSnapshot.refresh()
                 isFav = FavoriteSnapshot.contains(extractThreadId(url))

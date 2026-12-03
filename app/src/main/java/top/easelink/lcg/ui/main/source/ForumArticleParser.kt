@@ -10,10 +10,10 @@ import top.easelink.lcg.ui.main.source.model.Article
 import top.easelink.lcg.ui.main.source.model.ForumPage
 import top.easelink.lcg.ui.main.source.model.ForumThread
 
-/**
- * 板块/首页文章列表解析收口：纯 DOM -> model 映射。
- * 站点改版时只需调整本文件选择器，远程数据源的请求与异常编排不动。
- */
+
+
+
+
 
 private const val HOT_PATTERN = "热度"
 private const val RECOMMENDED_PATTERN = "评价指数"
@@ -76,10 +76,10 @@ fun parseArticleList(doc: Document): List<Article> {
     return rows.mapNotNull { e -> extractArticleFromElement(e) }
 }
 
-/**
- * 统一的防腐解析器：从单个 DOM 元素中提取 Article 对象。
- * 即使部分字段解析失败，也不会影响整条帖子展示。
- */
+
+
+
+
 private fun extractArticleFromElement(e: Element): Article? {
     return runCatching {
         val title = e.selectFirst("th.common > .xst")?.text().orEmpty()

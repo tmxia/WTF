@@ -47,7 +47,7 @@ class DiscoverViewModel : ViewModel() {
         viewModelScope.launch(IOPool) {
             runCatching {
                 Timber.d("【发现页】开始拉取板块数据...")
-                // 并发拉取，消除串行等待时间
+                
                 val forumsDeferred = async { ForumNetworkSource.fetchAllForumsFromApi() }
                 val ranksDeferred = async { fetchRank(RankType.HEAT, DateType.TODAY) }
                 val apiForums = forumsDeferred.await()
@@ -79,7 +79,7 @@ class DiscoverViewModel : ViewModel() {
                 }
                 _uiState.value = PageUiState.Error(it, msg)
             }.also {
-                // 移除人工延迟，提高加载速度
+                
                 _isLoading.value = false
             }
         }

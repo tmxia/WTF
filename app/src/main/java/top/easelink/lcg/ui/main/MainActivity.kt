@@ -183,8 +183,8 @@ class MainActivity : TopActivity(), NavigationBarView.OnItemSelectedListener {
 
     override fun onResume() {
         super.onResume()
-        // 兜底：清掉可能遗留在 decorView 上的隐藏探测 WebView，
-        // 防止论坛网页内容透到「我的」「搜索」等原生页面背后。
+        
+        
         SignInManager.sweepPhantomWebViews()
     }
 
@@ -257,22 +257,22 @@ class MainActivity : TopActivity(), NavigationBarView.OnItemSelectedListener {
         showFragmentInternal(fragment, fragment.javaClass.simpleName)
     }
 
-    // 统一入口：集中管理防残影、Fragment 切换与栈管理
+    
     private fun showFragmentInternal(fragment: Fragment, tag: String) {
-        // 1. 防残影：离开首页前隐藏 Tab
+        
         val home = supportFragmentManager.findFragmentByTag(RecommendFragment::class.java.simpleName) as? RecommendFragment
         if (home != null && home != fragment) {
             home.view?.findViewById<android.view.View>(R.id.main_tab)?.visibility = android.view.View.INVISIBLE
         }
 
-        // 2. 执行切换（底部的四个主 Tab 不加入回退栈，详情页加入）
+        
         val isMainTab = fragment is RecommendFragment || fragment is SearchFragment || 
                         fragment is DiscoverFragment || fragment is MeFragment
                         
         supportFragmentManager.commit {
             setReorderingAllowed(true)
             
-            // ⚡ 修复跳闪：主 Tab 之间（首页/发现/搜索/我的）切换去除动画，防止渲染时间差导致闪烁
+            
             if (!isMainTab) {
                 setCustomAnimations(R.anim.fade_in, R.anim.fade_out)
             }
@@ -291,7 +291,7 @@ class MainActivity : TopActivity(), NavigationBarView.OnItemSelectedListener {
             }
         }
 
-        // 3. 恢复首屏 Tab
+        
         if (fragment is RecommendFragment) {
             fragment.view?.findViewById<android.view.View>(R.id.main_tab)?.visibility = android.view.View.VISIBLE
         }
@@ -461,7 +461,7 @@ class MainActivity : TopActivity(), NavigationBarView.OnItemSelectedListener {
     @Subscribe(threadMode = ThreadMode.MAIN)
     fun onSessionExpired(event: SessionExpiredEvent) {
         showMessage(R.string.session_expired_tips)
-        // [ARCH-PHASE-15] 自动清理本地过期状态，避免假登录
+        
         UserDataRepo.clearAll()
         LCGCookieJar.clearAll()
         android.webkit.CookieManager.getInstance().removeAllCookies(null)
@@ -471,7 +471,7 @@ class MainActivity : TopActivity(), NavigationBarView.OnItemSelectedListener {
 
     @Subscribe(threadMode = ThreadMode.MAIN)
     fun onWafVerification(event: WafVerificationEvent) {
-        // [SAFE-MODE] 暂停弹窗，直接释放锁，防止启动瞬间崩溃
+        
         Timber.d("触发WAF，安全模式下直接释放请求")
         top.easelink.lcg.network.JsoupClient.forceReleasePendingVerification()
     }

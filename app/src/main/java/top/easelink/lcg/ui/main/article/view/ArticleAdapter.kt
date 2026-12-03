@@ -575,7 +575,7 @@ class ArticleAdapter(
         }
     }
 
-    /** 服务端失败时撤销乐观置亮，恢复灰色，避免界面与站点状态不一致。 */
+    
     fun rollbackLike(url: String) {
         val index = mPostList.indexOfFirst { it.replyAddUrl == url && it.isLiked }
         if (index != -1) {

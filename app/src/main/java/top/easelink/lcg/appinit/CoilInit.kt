@@ -42,13 +42,13 @@ object LCGImageLoaderFactory : ImageLoaderFactory {
                     .header("User-Agent", APP_USER_AGENT)
                     .build()
 
-                // [ARCH-PHASE-9] 图片容灾：如果带防盗链头失败（如第三方图床），自动降级重试
+                
                 val response = chain.proceed(newRequest)
                 if (!response.isSuccessful) {
                     val fallbackRequest = original.newBuilder()
                         .header("User-Agent", APP_USER_AGENT)
                         .build()
-                    response.close() // 必须释放原连接
+                    response.close() 
                     chain.proceed(fallbackRequest)
                 } else {
                     response

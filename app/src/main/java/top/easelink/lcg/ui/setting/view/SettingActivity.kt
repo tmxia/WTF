@@ -90,7 +90,7 @@ class SettingActivity : TopActivity() {
 
     private fun setupComponents() {
         binding.apply {
-            // 登录态以网络层成对凭证为准；先校正陈旧 SP 标记，再刷新按钮与开关态
+            
             UserDataRepo.reconcileWithJar()
             updateAccountButton(LCGCookieJar.hasLoginCredential())
 
@@ -212,11 +212,11 @@ class SettingActivity : TopActivity() {
         LogoutHintDialog(positive = { 
             UserDataRepo.clearAll()
             LCGCookieJar.clearAll()
-            // ⚡ 强制清理 WebView 底层 Cookie 和缓存，防止下次点击登录自动进游客模式
+            
             android.webkit.CookieManager.getInstance().removeAllCookies(null)
             android.webkit.CookieManager.getInstance().flush()
             android.webkit.WebStorage.getInstance().deleteAllData()
-            // ⚡ 清理本地签到状态缓存，防止 UI 显示旧账号的已签到
+            
             top.easelink.lcg.utils.SignInManager.clearSignInState()
             showMessage(R.string.clear_cookie)
             finish() 

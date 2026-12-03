@@ -123,18 +123,18 @@ object ArticlesRemoteDataSource : ArticlesDataSource, FavoritesRemoteDataSource 
             val postList: MutableList<Post> = ArrayList(userInfos.size)
 
             for (i in userInfos.indices) {
-                // [ARCH-PHASE-16] 使用 runCatching 兜底，并将数组访问改为安全的 getOrNull
+                
                 runCatching {
                     val userInfo = userInfos.getOrNull(i) ?: emptyMap<String, String>()
 
                     val post = Post(
                         author = userInfo[USER_NAME].orEmpty().ifBlank { "匿名" },
                         avatar = userInfo[USER_AVATAR].orEmpty(),
-                        // 安全索引访问，若缺失则提供默认值
+                        
                         date = dateTimes.getOrNull(i).orEmpty(),
                         content = contents.getOrNull(i).orEmpty(),
                         replyUrl = replyUrls.getOrNull(i),
-                        // 优先按 pid 精确归属；容器缺失时回退旧的顺序列表
+                        
                         pid = postIds.getOrNull(i),
                         replyAddUrl = postIds.getOrNull(i)?.let { replyAddUrlMap[it] }
                             ?: replyAddUrls.getOrNull(i),
@@ -144,7 +144,7 @@ object ArticlesRemoteDataSource : ArticlesDataSource, FavoritesRemoteDataSource 
                     )
                     postList.add(post)
                 }.onFailure {
-                    // 即使某楼层 DOM 结构被完全破坏，也只打日志跳过，绝不崩溃
+                    
                     Timber.tag("[ArticleParse]").w(it, "解析第 $i 楼数据失败，已跳过该楼层")
                 }
             }
@@ -190,7 +190,7 @@ object ArticlesRemoteDataSource : ArticlesDataSource, FavoritesRemoteDataSource 
         false
     }
 
-    /** 用收藏条目自带的删除链接取消收藏，避免再拼 tid/formhash 出错。 */
+    
     suspend fun removeFavoriteByUrl(delUrl: String): Boolean = try {
         val doc = JsoupClient.sendGetRequestWithQuery(delUrl)
         val msg = extractSiteMessage(doc)
@@ -212,8 +212,8 @@ object ArticlesRemoteDataSource : ArticlesDataSource, FavoritesRemoteDataSource 
         val hasErrorBlock = doc.select(".alert_error").isNotEmpty()
         val loginRequired = doc.getElementById("messagelogin") != null ||
             message.contains("请先登录") || message.contains("需要先登录") || message.contains("登录已失效")
-        // 必须拿到站点的提示信封（messagetext / inajax root）且在无错误块时才判定成功，
-        // 纯 "Access Denied" 之类被拦截的响应不能当成点赞成功。
+        
+        
         val hasEnvelope = doc.getElementById("messagetext") != null || doc.selectFirst("root") != null
         val denied = bodyText.contains("Access Denied", ignoreCase = true)
         val success = hasEnvelope && !hasErrorBlock && !loginRequired && !denied
@@ -224,7 +224,7 @@ object ArticlesRemoteDataSource : ArticlesDataSource, FavoritesRemoteDataSource 
         LikeActionResult(success = false, message = e.message.orEmpty())
     }
 
-    /** 从 showmessage / inajax 响应里取站点提示文案。 */
+    
     private fun extractSiteMessage(doc: org.jsoup.nodes.Document): String {
         doc.getElementById("messagetext")?.let { cell ->
             cell.selectFirst("p")?.text()?.takeIf { it.isNotBlank() }?.let { return it }

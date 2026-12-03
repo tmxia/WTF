@@ -55,6 +55,8 @@ object SignInManager {
     
     private val statusProbeRunning = AtomicBoolean(false)
 
+    private val silentSignInRunning = AtomicBoolean(false)
+
     
     private val phantomWebViews: MutableSet<WebView> =
         Collections.synchronizedSet(Collections.newSetFromMap(WeakHashMap<WebView, Boolean>()))
@@ -88,14 +90,24 @@ object SignInManager {
         performSignIn(LCGApp.context, onResult)
     }
 
+    /**
+     * 签到入口：先走不可见的静默申请流程（实测访问任务申请链接即可完成签到），
+     * 只有静默未确认成功或被风控拦截时，才升级到可见 WebView 人工验证流程，
+     * 避免探测其实已经签到后，点手动签到仍弹出风控验证界面。
+     */
     fun performSignIn(context: Context, onResult: (String, String) -> Unit) {
         mainHandler.post {
-            val activity = context as? Activity
-            if (activity != null && !activity.isFinishing) {
-                startWebViewSignIn(activity, onResult)
-            } else {
-                
-                withResult(onResult, "FAILED", "当前无法启动验证界面，请进入「我的」手动签到")
+            if (isSignedToday()) {
+                withResult(onResult, "ALREADY_DONE", "今日已签到")
+                return@post
+            }
+            runSilentSignIn(context, onResult) {
+                val activity = context as? Activity
+                if (activity != null && !activity.isFinishing) {
+                    startWebViewSignIn(activity, onResult)
+                } else {
+                    withResult(onResult, "FAILED", "当前无法启动验证界面，请进入「我的」手动签到")
+                }
             }
         }
     }
@@ -330,6 +342,124 @@ object SignInManager {
     
 
 
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun runSilentSignIn(
+        context: Context,
+        onResult: (String, String) -> Unit,
+        onEscalate: () -> Unit
+    ) {
+        if (!silentSignInRunning.compareAndSet(false, true)) {
+            withResult(
+                onResult,
+                if (isSignedToday()) "ALREADY_DONE" else "FAILED",
+                if (isSignedToday()) "今日已签到" else "签到正在处理中"
+            )
+            return
+        }
+        mainHandler.post {
+            var finished = false
+            try {
+                val activity = context as? Activity
+                val parentView: ViewGroup =
+                    (activity?.window?.decorView as? ViewGroup) ?: FrameLayout(LCGApp.context)
+
+                val webView = WebView(context).apply {
+                    WebViewConfigurator.setupStandardWebView(this)
+                    layoutParams = ViewGroup.LayoutParams(1, 1)
+                    alpha = 0f
+                    visibility = View.INVISIBLE
+                    isFocusable = false
+                    isClickable = false
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                }
+                parentView.addView(webView)
+                phantomWebViews.add(webView)
+
+                CookieManager.getInstance().setAcceptCookie(true)
+                CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
+                LCGCookieJar.cookiesForUrl("https://www.52pojie.cn/").let { savedCookies ->
+                    if (savedCookies.isNotEmpty()) {
+                        val cookieStr = savedCookies.entries.joinToString("; ") { "${it.key}=${it.value}" }
+                        CookieManager.getInstance().setCookie("https://www.52pojie.cn/", cookieStr)
+                    }
+                }
+                CookieManager.getInstance().flush()
+
+                val done = AtomicBoolean(false)
+                var timeout: Runnable? = null
+
+                fun release(status: String, msg: String, escalate: Boolean) {
+                    if (!done.compareAndSet(false, true)) return
+                    timeout?.let { mainHandler.removeCallbacks(it) }
+                    syncCookies(webView.url)
+                    releaseWebView(webView, parentView)
+                    phantomWebViews.remove(webView)
+                    silentSignInRunning.set(false)
+                    finished = true
+                    if (status == "SUCCESS") updateLocalSignInTime()
+                    if (escalate) onEscalate() else withResult(onResult, status, msg)
+                }
+
+                timeout = Runnable {
+                    release(
+                        if (isSignedToday()) "ALREADY_DONE" else "FAILED",
+                        if (isSignedToday()) "今日已签到" else "静默签到未确认，转入验证流程",
+                        !isSignedToday()
+                    )
+                }
+                mainHandler.postDelayed(timeout, CHECK_TIMEOUT_MS)
+
+                webView.webViewClient = object : WebViewClient() {
+                    override fun onPageFinished(view: WebView?, url: String?) {
+                        super.onPageFinished(view, url)
+                        syncCookies(url)
+                        if (isVerifyUrl(url)) {
+                            release(
+                                if (isSignedToday()) "ALREADY_DONE" else "FAILED",
+                                if (isSignedToday()) "今日已签到" else "需要完成安全验证",
+                                !isSignedToday()
+                            )
+                            return
+                        }
+                        mainHandler.postDelayed({
+                            evaluatePageText(view) { text ->
+                                when {
+                                    isLoginExpired(text) ->
+                                        release("FAILED", "登录已失效，请重新登录", false)
+                                    isVerifyText(text) ->
+                                        release(
+                                            if (isSignedToday()) "ALREADY_DONE" else "FAILED",
+                                            if (isSignedToday()) "今日已签到" else "需要完成安全验证",
+                                            !isSignedToday()
+                                        )
+                                    isSignInSuccess(text) ->
+                                        release("SUCCESS", "签到成功！", false)
+                                    else ->
+                                        release("FAILED", "未确认签到状态", true)
+                                }
+                            }
+                        }, 2500L)
+                    }
+                }
+                webView.loadUrl(APPLY_TASK_URL)
+            } catch (e: Exception) {
+                Timber.e(e, "静默签到流程失败")
+                if (!finished) {
+                    phantomWebViews.forEach { wv ->
+                        runCatching {
+                            (wv.parent as? ViewGroup)?.removeView(wv)
+                            wv.destroy()
+                        }
+                    }
+                    phantomWebViews.clear()
+                    silentSignInRunning.set(false)
+                    finished = true
+                    onEscalate()
+                }
+            }
+        }
+    }
 
     fun sweepPhantomWebViews() {
         if (phantomWebViews.isEmpty()) return

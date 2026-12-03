@@ -16,8 +16,8 @@ object FavoriteDataSource {
             val doc = JsoupClient.sendGetRequestWithQuery(nextPageUrl)
             if (firstPage) {
                 firstPage = false
-                // 只有"未登录 / 站点报错"才判定为无法同步；
-                // 收藏容器 id 变化不应被当成空列表或异常，否则一次同步就会清空本地。
+                
+                
                 val message = doc.getElementById("messagetext")?.text().orEmpty()
                 val needLogin = doc.getElementById("messagelogin") != null ||
                     message.contains("请先登录") || message.contains("您需要先登录") ||
@@ -26,8 +26,8 @@ object FavoriteDataSource {
                 if (doc.select(".alert_error").isNotEmpty()) {
                     throw IllegalStateException("读取网站收藏失败: $message")
                 }
-                // 既没有收藏容器、也没有"收藏"字样，说明拿到的不是收藏页（被拦截/跳转），
-                // 此时绝不能当作"零条收藏"去覆盖本地。
+                
+                
                 val looksLikeFavoritePage = doc.getElementById("favorite_ul") != null ||
                     doc.select("a.y[href*=favorite]").isNotEmpty() ||
                     doc.text().contains("收藏")

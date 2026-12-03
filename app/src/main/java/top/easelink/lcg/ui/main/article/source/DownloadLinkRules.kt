@@ -2,22 +2,22 @@ package top.easelink.lcg.ui.main.article.source
 
 import org.jsoup.Jsoup
 
-/**
- * 从帖子正文 HTML 中抽取网盘链接与提取码的纯规则集合（不依赖 Android 与 ViewModel，便于离线单测）。
- */
+
+
+
 object DownloadLinkRules {
 
-    /** 支持识别的网盘 / 下载站链接正则。 */
+    
     private val linkRegex = Regex(
         """https?://(?:pan\.baidu\.com/s/|pan\.quark\.cn/s/|www\.aliyundrive\.com/s/|aliyundrive\.com/s/|cloud\.189\.cn/t/|pan\.xunlei\.com/s/|(?:[a-zA-Z0-9.]{0,20})lanzou[a-z]{1}\.com/)[^\s<>"']+"""
     )
 
-    /** 提取码 / 密码 / 口令正则。 */
+    
     private val codeRegex = Regex("""(?:提取码|密码|访问码|口令)[\s:：]*([a-zA-Z0-9]{4})""")
 
-    /**
-     * 解析正文 HTML，返回「链接 + 提取码」组合后的展示条目；无内容时返回空列表。
-     */
+    
+
+
     fun extract(html: String?): List<String> {
         if (html.isNullOrBlank()) return emptyList()
 

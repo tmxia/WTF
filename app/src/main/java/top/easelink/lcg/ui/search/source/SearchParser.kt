@@ -9,12 +9,12 @@ import top.easelink.lcg.ui.search.model.BaiduSearchResults
 import top.easelink.lcg.ui.search.model.LCGSearchResultItem
 import top.easelink.lcg.ui.search.model.LCGSearchResults
 
-/**
- * 搜索域解析收口：纯 DOM -> model 映射，不持有 Service 状态。
- * 站点改版时只需调整本文件选择器，搜索 Service 的请求/重试/缓存/限流逻辑不动。
- */
 
-/** 站内搜索解析结果：items 供渲染，nextPageUrl 供 Service 维护翻页状态。 */
+
+
+
+
+
 data class LcgSearchParse(
     val items: List<LCGSearchResultItem>,
     val nextPageUrl: String?

@@ -29,12 +29,12 @@ object LCGCookieJar {
 
 
 
-    /**
-     * 是否持有有效 Discuz 登录凭证。
-     * 有效会话必须 `auth` 与 `saltkey` 成对存在且非空；吾安 cookiepre 为 `htVC_2132_`，
-     * 凭证形如 `htVC_2132_auth`、`htVC_2132_saltkey`。`wzws_sid`、百度统计、lastvisit/lastact
-     * 等访客 / 风控 / 埋点 cookie 一律不参与登录判定。
-     */
+    
+
+
+
+
+
     fun hasLoginCredential(): Boolean {
         var auth: String? = null
         var saltkey: String? = null
@@ -48,7 +48,7 @@ object LCGCookieJar {
         return CredentialRules.hasLoginPair(auth, saltkey)
     }
 
-    /** 兼容旧调用点：是否存在登录凭证 cookie。 */
+    
     fun hasLoginCookie(): Boolean = hasLoginCredential()
 
     fun cookiesForUrl(url: String): Map<String, String> {

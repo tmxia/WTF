@@ -46,7 +46,7 @@ object LCGSearchService {
 
         for (attempt in 0..MAX_RETRY) {
             try {
-                // 底层已经直接返回 Document
+                
                 val doc = JsoupClient.sendPostRequestWithUrl(url, form, enableWafPopup = true)
 
                 if (SearchAntiDefense.detectWaf(doc)) {
