@@ -9,10 +9,15 @@ object WafSolver {
     fun isWafPage(text: String?): Boolean {
         if (text.isNullOrBlank()) return false
         
-        return text.contains("wzwsquestion") || 
-               text.contains("wzws-waf-cgi") || 
-               text.contains("waf_zw_verify") || 
+        return text.contains("wzwsquestion") ||
+               text.contains("wzws-waf-cgi") ||
+               text.contains("waf_zw_verify") ||
                text.contains("captcha") ||
+               text.contains("waf_slider_verify") ||
+               text.contains("waf_slider_captcha") ||
+               text.contains("slidercaptcha") ||
+               text.contains("wzws_reurl") ||
+               text.contains("wzws-ray") ||
                (text.contains("LZ=") && text.contains("waf_zw_verify"))
     }
 

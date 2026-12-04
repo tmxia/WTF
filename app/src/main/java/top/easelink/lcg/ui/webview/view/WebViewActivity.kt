@@ -36,12 +36,14 @@ import top.easelink.lcg.R
 import top.easelink.lcg.account.UserDataRepo
 import top.easelink.lcg.account.UserDataRepo.updateUserInfo
 import top.easelink.lcg.appinit.LCGApp
+import top.easelink.lcg.network.JsoupClient
 import top.easelink.lcg.network.LCGCookieJar
 import top.easelink.lcg.service.web.HookInterface
 import top.easelink.lcg.ui.main.MainActivity
 import top.easelink.lcg.ui.main.me.viewmodel.MeProfileViewModel
 import top.easelink.lcg.ui.webview.FORCE_ENABLE_JS_KEY
 import top.easelink.lcg.ui.webview.OPEN_LOGIN_PAGE
+import top.easelink.lcg.ui.webview.OPEN_WAF_VERIFY
 import top.easelink.lcg.ui.webview.TITLE_KEY
 import top.easelink.lcg.ui.webview.WebViewSecurityHelper
 import top.easelink.lcg.utils.WebsiteConstant.EXTRA_TABLE_HTML
@@ -61,9 +63,11 @@ class WebViewActivity : AppCompatActivity() {
     private var mHtml: String? = null
     private var mForceEnableJs = true
     private var isOpenLoginEvent = false
+    private var isOpenWafVerify = false
 
     
     private val loginHandled = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val wafHandled = java.util.concurrent.atomic.AtomicBoolean(false)
     private lateinit var profileViewModel: MeProfileViewModel
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -72,6 +76,7 @@ class WebViewActivity : AppCompatActivity() {
         initData()
         initContentView()
         initActionBar()
+        if (isOpenWafVerify) supportActionBar?.setTitle(R.string.waf_verify_title)
         initWebView()
         initBackPressHandler()
     }
@@ -108,6 +113,9 @@ class WebViewActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        if (isOpenWafVerify && !wafHandled.get()) {
+            runCatching { JsoupClient.forceReleasePendingVerification() }
+        }
         super.onDestroy()
         (mWebView.parent as? ViewGroup)?.removeView(mWebView)
         mWebView.destroy()
@@ -135,6 +143,7 @@ class WebViewActivity : AppCompatActivity() {
         }
 
         isOpenLoginEvent = intent.getBooleanExtra(OPEN_LOGIN_PAGE, false)
+        isOpenWafVerify = intent.getBooleanExtra(OPEN_WAF_VERIFY, false)
         mForceEnableJs = intent.getBooleanExtra(FORCE_ENABLE_JS_KEY, false)
 
         val url = mUrl
@@ -161,6 +170,7 @@ class WebViewActivity : AppCompatActivity() {
                     Timber.e(e, "同步 Cookie 到 WebView 失败")
                 }
 
+                if (isOpenWafVerify) mWebView.settings.blockNetworkImage = false
                 mWebView.loadUrl(url)
             }
 
@@ -335,6 +345,29 @@ class WebViewActivity : AppCompatActivity() {
         mWebView.visibility = if (isLoading) View.INVISIBLE else View.VISIBLE
     }
 
+    /**
+     * WAF 滑块验证完成判定：离开滑块/验证域，且 Cookie 中已带有效 wzws_cid。
+     * 完成后回灌 Cookie 并唤醒网络层挂起的请求；用户返回取消则在 onDestroy 释放闸门。
+     */
+    private fun onWafSolved(currentUrl: String?) {
+        if (!isOpenWafVerify || wafHandled.get()) return
+        val lower = currentUrl?.lowercase().orEmpty()
+        val cookies = CookieManager.getInstance().getCookie(currentUrl).orEmpty()
+        val solved = lower.isNotEmpty() &&
+            !lower.contains("waf_slider") &&
+            !lower.contains("waf_zw_verify") &&
+            !lower.contains("wzws") &&
+            cookies.contains("wzws_cid=")
+        if (!solved) return
+        if (!wafHandled.compareAndSet(false, true)) return
+        LCGCookieJar.syncFromWebView(currentUrl ?: SERVER_BASE_URL)
+        LCGCookieJar.syncFromWebView(SERVER_BASE_URL)
+        val header = cookies.ifBlank { CookieManager.getInstance().getCookie(SERVER_BASE_URL).orEmpty() }
+        JsoupClient.completeVerification(header)
+        Timber.d("WAF 滑块验证完成，回灌 Cookie 并唤醒挂起请求")
+        finish()
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     private fun updateWebViewSettingsLocal() {
         
@@ -417,6 +450,10 @@ class WebViewActivity : AppCompatActivity() {
             setLoading(false)
 
             LCGCookieJar.syncFromWebView(url)
+            if (isOpenWafVerify) {
+                onWafSolved(url)
+                return
+            }
             if (isOpenLoginEvent) {
                 view.loadUrl("javascript:$HOOK_NAME.processHtml(document.documentElement.outerHTML);")
                 tryFinishLogin(url)
@@ -427,9 +464,11 @@ class WebViewActivity : AppCompatActivity() {
         override fun onPageFinished(view: WebView, url: String?) {
             super.onPageFinished(view, url)
             setLoading(false)
+            if (isOpenWafVerify) {
+                onWafSolved(url)
+                return
+            }
             if (isOpenLoginEvent) {
-                
-                
                 syncLoginCookies(url)
                 tryFinishLogin(url)
             }
@@ -497,6 +536,14 @@ class WebViewActivity : AppCompatActivity() {
                 putExtra(FORCE_ENABLE_JS_KEY, true)
                 putExtra(OPEN_LOGIN_PAGE, true)
             }.also { context.startActivity(it) }
+        }
+
+        fun openWafVerify(url: String, context: Context?) {
+            Intent(context ?: LCGApp.context, WebViewActivity::class.java).apply {
+                putExtra(URL_KEY, url)
+                putExtra(FORCE_ENABLE_JS_KEY, true)
+                putExtra(OPEN_WAF_VERIFY, true)
+            }.also { (context ?: LCGApp.context).startActivity(it) }
         }
 
         fun openQQLoginPage(context: Context) {

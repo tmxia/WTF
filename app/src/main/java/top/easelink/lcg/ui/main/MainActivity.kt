@@ -471,9 +471,9 @@ class MainActivity : TopActivity(), NavigationBarView.OnItemSelectedListener {
 
     @Subscribe(threadMode = ThreadMode.MAIN)
     fun onWafVerification(event: WafVerificationEvent) {
-        
-        Timber.d("触发WAF，安全模式下直接释放请求")
-        top.easelink.lcg.network.JsoupClient.forceReleasePendingVerification()
+        Timber.d("触发WAF，打开内置 WebView 完成滑块验证")
+        val target = event.url.ifBlank { SERVER_BASE_URL }
+        WebViewActivity.openWafVerify(target, this)
     }
 
 
