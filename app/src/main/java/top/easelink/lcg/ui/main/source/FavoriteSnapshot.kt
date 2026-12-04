@@ -58,7 +58,8 @@ object FavoriteSnapshot {
         when (e) {
             is NetworkException.WafBlocked,
             is NetworkException.LoginRequired ->
-                Timber.d(e, "收藏快照本次跳过（风控或未登录），保留旧快照")
+                // 风控/未登录属预期跳过，只记摘要，不把异常堆栈刷到日志里
+                Timber.d("收藏快照本次跳过（风控或未登录），保留旧快照")
             else -> Timber.w(e, "刷新收藏快照失败")
         }
     }.getOrDefault(false)

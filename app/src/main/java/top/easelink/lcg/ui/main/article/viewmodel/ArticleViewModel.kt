@@ -257,14 +257,18 @@ class ArticleViewModel : ViewModel(), ArticleAdapterListener {
     fun checkIsFavorited() {
         val url = mUrl ?: return
         currentJob = viewModelScope.launch(IOPool) {
-            val localFav = ArticlesRepository.isLocalFavorite(url)
-            var isFav = localFav
-            
-            if (!isFav && LCGCookieJar.hasLoginCredential()) {
-                if (!FavoriteSnapshot.isFresh()) FavoriteSnapshot.refresh()
-                isFav = FavoriteSnapshot.contains(extractThreadId(url))
+            runCatching {
+                val localFav = ArticlesRepository.isLocalFavorite(url)
+                var isFav = localFav
+
+                if (!isFav && LCGCookieJar.hasLoginCredential()) {
+                    if (!FavoriteSnapshot.isFresh()) FavoriteSnapshot.refresh()
+                    isFav = FavoriteSnapshot.contains(extractThreadId(url))
+                }
+                safeUpdate(_isFavorited, isFav)
+            }.onFailure { e ->
+                Timber.w(e, "初始化收藏状态失败")
             }
-            safeUpdate(_isFavorited, isFav)
         }
     }
 

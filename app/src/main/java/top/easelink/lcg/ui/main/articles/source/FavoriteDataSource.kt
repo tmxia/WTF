@@ -13,7 +13,17 @@ object FavoriteDataSource {
         var nextPageUrl: String? = GET_FAVORITE_QUERY
         var firstPage = true
         while (nextPageUrl != null) {
-            val doc = JsoupClient.sendGetRequestWithQuery(nextPageUrl, interactive)
+            val doc = try {
+                JsoupClient.sendGetRequestWithQuery(nextPageUrl, interactive)
+            } catch (e: Throwable) {
+                // 后续页读取失败（风控/未登录/网络抖动）时，保留已解析的首页收藏，不整批丢弃；
+                // 首页即失败则原样抛出，由上层按风控/未登录/异常分别收口。
+                if (favorites.isNotEmpty()) {
+                    Timber.w(e, "收藏后续页读取失败，保留已解析 %d 条", favorites.size)
+                    break
+                }
+                throw e
+            }
             if (firstPage) {
                 firstPage = false
                 
