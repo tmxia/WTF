@@ -59,14 +59,21 @@ object JsoupClient : ApiRequest {
     fun completeVerification(cookieHeader: String?) { WafGate.complete(cookieHeader) }
 
     @Throws(SocketTimeoutException::class, IOException::class)
-    override suspend fun sendGetRequestWithQuery(query: String): Document = sendGetRequestWithUrl(
-        
-        
-        if (query.startsWith("http://") || query.startsWith("https://")) query
-        else if (query.startsWith("/")) SERVER_BASE_URL.trimEnd('/') + query
-        else SERVER_BASE_URL + query,
-        enableWafPopup = true
-    )
+    override suspend fun sendGetRequestWithQuery(query: String): Document =
+        sendGetRequestWithQuery(query, interactive = true)
+
+    /**
+     * @param interactive true=前台用户发起的内容加载，遇 WAF 走人机验证闸门；
+     * false=后台只读探测（如收藏快照刷新），遇 WAF 直接抛 WafBlocked，不弹窗、不挂起等待。
+     */
+    suspend fun sendGetRequestWithQuery(query: String, interactive: Boolean): Document {
+        val url = when {
+            query.startsWith("http://") || query.startsWith("https://") -> query
+            query.startsWith("/") -> SERVER_BASE_URL.trimEnd('/') + query
+            else -> SERVER_BASE_URL + query
+        }
+        return sendGetRequestWithUrl(url, enableWafPopup = interactive)
+    }
 
     suspend fun sendAjaxRequest(query: String): String {
         val request = Request.Builder().url("$SERVER_BASE_URL$query").get().build()

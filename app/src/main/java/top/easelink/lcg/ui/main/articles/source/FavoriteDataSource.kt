@@ -8,12 +8,12 @@ import top.easelink.lcg.ui.main.source.parseFavorites
 import top.easelink.lcg.utils.WebsiteConstant.GET_FAVORITE_QUERY
 
 object FavoriteDataSource {
-    suspend fun getAllRemoteFavorites(): List<ArticleEntity> {
+    suspend fun getAllRemoteFavorites(interactive: Boolean = true): List<ArticleEntity> {
         val favorites = mutableListOf<ArticleEntity>()
         var nextPageUrl: String? = GET_FAVORITE_QUERY
         var firstPage = true
         while (nextPageUrl != null) {
-            val doc = JsoupClient.sendGetRequestWithQuery(nextPageUrl)
+            val doc = JsoupClient.sendGetRequestWithQuery(nextPageUrl, interactive)
             if (firstPage) {
                 firstPage = false
                 

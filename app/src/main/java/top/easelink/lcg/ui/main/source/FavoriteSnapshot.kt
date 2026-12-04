@@ -1,6 +1,7 @@
 package top.easelink.lcg.ui.main.source
 
 import timber.log.Timber
+import top.easelink.lcg.network.NetworkException
 import top.easelink.lcg.ui.main.articles.source.FavoriteDataSource
 import top.easelink.lcg.utils.FavoriteKeyRules
 
@@ -46,8 +47,19 @@ object FavoriteSnapshot {
     }
 
     
+    /**
+     * 后台只读刷新快照：走非交互请求，遇风控/未登录直接跳过并保留旧快照，
+     * 不挂起等待人机验证、不抛警告堆栈；其余异常才按警告记录。
+     */
     suspend fun refresh(): Boolean = runCatching {
-        update(FavoriteDataSource.getAllRemoteFavorites().map { it.url })
+        update(FavoriteDataSource.getAllRemoteFavorites(interactive = false).map { it.url })
         true
-    }.onFailure { Timber.w(it, "刷新收藏快照失败") }.getOrDefault(false)
+    }.onFailure { e ->
+        when (e) {
+            is NetworkException.WafBlocked,
+            is NetworkException.LoginRequired ->
+                Timber.d(e, "收藏快照本次跳过（风控或未登录），保留旧快照")
+            else -> Timber.w(e, "刷新收藏快照失败")
+        }
+    }.getOrDefault(false)
 }
