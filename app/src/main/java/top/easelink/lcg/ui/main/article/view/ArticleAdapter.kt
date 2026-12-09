@@ -302,7 +302,7 @@ class ArticleAdapter(
                             val isLikedColor = ContextCompat.getColor(itemView.context, R.color.colorAccent)
                             binding.postBtnThumbUp.setColorFilter(isLikedColor)
 
-                            mListener.replyAdd(url)
+                            mListener.replyAdd(url, p.pid)
                         }
                     }
 
@@ -458,7 +458,19 @@ class ArticleAdapter(
                 when (v.id) {
                     R.id.reply_btn_reply -> p.replyUrl?.let { EventBus.getDefault().post(ReplyPostEvent(it, p.author)) }
                     R.id.reply_btn_copy -> if (copyContent(p.content, p.author)) showMessage(R.string.copy_succeed) else showMessage(R.string.copy_failed)
-                    R.id.reply_btn_thumb_up -> p.replyAddUrl?.let { mListener.replyAdd(it) }
+                    R.id.reply_btn_thumb_up -> {
+                        if (p.isLiked) {
+                            showMessage("您已经赞过该楼层了")
+                            return
+                        }
+                        p.replyAddUrl?.takeIf { it.isNotBlank() }?.let { url ->
+                            p.isLiked = true
+                            binding.replyBtnThumbUp.setColorFilter(
+                                ContextCompat.getColor(itemView.context, R.color.colorAccent)
+                            )
+                            mListener.replyAdd(url, p.pid)
+                        } ?: showMessage("无法获取点赞地址")
+                    }
                 }
             }
         }

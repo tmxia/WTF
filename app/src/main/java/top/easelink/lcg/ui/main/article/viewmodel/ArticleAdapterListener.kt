@@ -3,7 +3,7 @@ package top.easelink.lcg.ui.main.article.viewmodel
 interface ArticleAdapterListener {
     fun fetchArticlePost(type: Int, callback: ((Boolean) -> Unit)? = null)
 
-    fun replyAdd(url: String)
+    fun replyAdd(url: String, pid: String? = null)
 
     companion object {
         const val FETCH_POST_INIT = 0

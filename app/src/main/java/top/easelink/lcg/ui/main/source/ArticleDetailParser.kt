@@ -5,6 +5,7 @@ import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import top.easelink.lcg.ui.main.model.BlockException
 import top.easelink.lcg.ui.main.source.model.PreviewPost
+import top.easelink.lcg.utils.LikeRules
 
 
 
@@ -53,6 +54,35 @@ fun getReplyAddUrlMap(document: Document): Map<String, String> {
         ?.takeIf { it.isNotBlank() }
         ?.let { href -> getPostIds(document).firstOrNull()?.let { map.putIfAbsent(it, href) } }
     return map
+}
+
+/**
+ * 解析「服务端已赞」楼层：Discuz 在已支持过的楼层上会去掉可点的 a.replyadd，
+ * 换成一个不可点的已支持标记（span/em/strong 等），或保留链接但文案变成「已支持」。
+ * 只读解析，不做任何网络请求。
+ */
+fun getLikedPids(document: Document): Set<String> {
+    val result = HashSet<String>()
+    document.select("div[id^=post_]").forEach { post ->
+        val pid = post.id().removePrefix("post_")
+        if (pid.isEmpty()) return@forEach
+        val marker = post.selectFirst("a.replyadd") ?: post.selectFirst("span.replyadd")
+            ?: post.selectFirst("em.replyadd") ?: post.selectFirst("strong.replyadd")
+        if (marker == null) {
+            
+            val counter = post.selectFirst("span[id=review_support_$pid]")
+            if (counter != null && LikeRules.isAlreadyLiked(counter.parent()?.text())) {
+                result.add(pid)
+            }
+            return@forEach
+        }
+        if (LikeRules.isAlreadyLiked(marker.text())) {
+            result.add(pid)
+        } else if (marker.tagName() != "a" && marker.attr("href").isBlank() && !marker.text().contains("支持")) {
+            result.add(pid)
+        }
+    }
+    return result
 }
 
 fun getUserInfo(document: Document): List<Map<String, String>> {

@@ -35,6 +35,8 @@ import top.easelink.lcg.ui.main.source.getUserInfo
 import top.easelink.lcg.ui.main.source.getPostIds
 import top.easelink.lcg.ui.main.source.getReplyAddUrl
 import top.easelink.lcg.ui.main.source.getReplyAddUrlMap
+import top.easelink.lcg.ui.main.source.getLikedPids
+import top.easelink.lcg.utils.LikeRules
 import top.easelink.lcg.ui.main.source.getReplyUrls
 import top.easelink.lcg.ui.main.source.local.ArticlesDatabase
 import top.easelink.lcg.utils.WebsiteConstant.ADD_TO_FAVORITE_QUERY
@@ -105,6 +107,8 @@ object ArticlesRemoteDataSource : ArticlesDataSource, FavoritesRemoteDataSource 
             val replyAddUrls = getReplyAddUrl(doc)
             val postIds = getPostIds(doc)
             val replyAddUrlMap = getReplyAddUrlMap(doc)
+            
+            val likedPids = getLikedPids(doc)
             val userInfos = getUserInfo(doc)
             val contents = getContents(doc)
 
@@ -140,7 +144,9 @@ object ArticlesRemoteDataSource : ArticlesDataSource, FavoritesRemoteDataSource 
                             ?: replyAddUrls.getOrNull(i),
                         profileUrl = userInfo[USER_PROFILE_URL].orEmpty(),
                         extraInfo = userInfo[USER_EXTRA_INFO],
-                        followInfo = userInfo[FOLLOW_TITLE]?.to(userInfo[FOLLOW_URL] ?: "")
+                        followInfo = userInfo[FOLLOW_TITLE]?.to(userInfo[FOLLOW_URL] ?: ""),
+                        
+                        isLiked = postIds.getOrNull(i)?.let { it in likedPids } == true
                     )
                     postList.add(post)
                 }.onFailure {
@@ -215,10 +221,14 @@ object ArticlesRemoteDataSource : ArticlesDataSource, FavoritesRemoteDataSource 
         
         
         val hasEnvelope = doc.getElementById("messagetext") != null || doc.selectFirst("root") != null
-        val denied = bodyText.contains("Access Denied", ignoreCase = true)
+        val denied = LikeRules.isBlockedBody(bodyText) || LikeRules.isBlockedBody(doc.outerHtml())
         val success = hasEnvelope && !hasErrorBlock && !loginRequired && !denied
         Timber.d("【点赞】响应 success=%s denied=%s message=%s", success, denied, message)
-        LikeActionResult(success = success, message = message)
+        LikeActionResult(
+            success = success,
+            message = message.ifBlank { if (denied) "点赞被站点风控拦截，请稍后在网页端点赞" else "" },
+            blocked = denied
+        )
     } catch (e: Exception) {
         Timber.e(e, "【点赞】请求失败")
         LikeActionResult(success = false, message = e.message.orEmpty())

@@ -11,6 +11,7 @@ import kotlinx.coroutines.launch
 import timber.log.Timber
 import top.easelink.framework.threadpool.IOPool
 import top.easelink.lcg.R
+import top.easelink.lcg.network.JsoupClient
 import top.easelink.lcg.network.LCGCookieJar
 import top.easelink.lcg.config.AppConfig
 import top.easelink.lcg.ui.main.article.viewmodel.ArticleAdapterListener.Companion.FETCH_POST_INIT
@@ -143,8 +144,16 @@ class ArticleViewModel : ViewModel(), ArticleAdapterListener {
                 if (response.postList.isNotEmpty()) {
                     
                     response.postList.forEach { post ->
-                        if (!post.isLiked) {
-                            post.isLiked = LikeStateStore.isLiked(post.pid ?: post.replyAddUrl)
+                        
+                        val likeKey = LikeRules.likeKey(post.replyAddUrl, post.pid)
+                        val likedLocally = LikeStateStore.isLiked(post.pid) ||
+                            (likeKey != null && LikeStateStore.isLiked(likeKey))
+                        if (likedLocally) {
+                            post.isLiked = true
+                        }
+                        
+                        if (post.isLiked) {
+                            LikeStateStore.markLiked(post.pid ?: likeKey)
                         }
                     }
                     when (type) {
@@ -219,26 +228,42 @@ class ArticleViewModel : ViewModel(), ArticleAdapterListener {
         }
     }
 
-    override fun replyAdd(url: String) {
+    override fun replyAdd(url: String, pid: String?) {
         if (TextUtils.isEmpty(url)) {
             safeUpdate(_isLoading, false)
             throw IllegalStateException()
         }
         currentJob = viewModelScope.launch(IOPool) {
-            Timber.d("【点赞】发起请求: $url")
+            
+            val freshHash = mFormHash ?: JsoupClient.formHash
+            val requestUrl = LikeRules.withFreshHash(url, freshHash)
+            Timber.d("【点赞】发起请求: %s (freshHash=%s)", requestUrl, freshHash)
             try {
-                val result = ArticlesRepository.replyAdd(url)
-                Timber.d("【点赞】success=%s message=%s", result.success, result.message)
+                val result = ArticlesRepository.replyAdd(requestUrl)
+                Timber.d("【点赞】success=%s blocked=%s message=%s", result.success, result.blocked, result.message)
                 
-                val likeKey = LikeRules.pidFromUrl(url) ?: url
-                if (result.success) {
-                    LikeStateStore.markLiked(likeKey)
-                    showMessage(result.message.ifBlank { "点赞成功" })
-                    EventBus.getDefault().post(LikeSuccessEvent(url))
-                } else {
+                val likeKey = LikeRules.likeKey(url, pid) ?: url
+                when {
+                    result.success -> {
+                        LikeStateStore.markLiked(likeKey)
+                        showMessage(result.message.ifBlank { "点赞成功" })
+                        EventBus.getDefault().post(LikeSuccessEvent(url))
+                    }
                     
-                    showMessage(result.message.ifBlank { "点赞失败，请稍后重试" })
-                    EventBus.getDefault().post(LikeFailedEvent(url))
+                    LikeRules.isAlreadyLiked(result.message) -> {
+                        LikeStateStore.markLiked(likeKey)
+                        showMessage(result.message)
+                        EventBus.getDefault().post(LikeSuccessEvent(url))
+                    }
+                    
+                    result.blocked -> {
+                        showMessage("点赞被站点风控拦截，请稍后在网页端点赞")
+                        EventBus.getDefault().post(LikeFailedEvent(url))
+                    }
+                    else -> {
+                        showMessage(result.message.ifBlank { "点赞失败，请稍后重试" })
+                        EventBus.getDefault().post(LikeFailedEvent(url))
+                    }
                 }
             } catch (e: Exception) {
                 Timber.e(e, "【点赞】发生异常")
