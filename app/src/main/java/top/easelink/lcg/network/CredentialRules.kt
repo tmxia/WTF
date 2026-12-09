@@ -13,7 +13,12 @@ object CredentialRules {
     const val CREDENTIAL_SALTKEY = "saltkey"
 
     
-    private val NON_CREDENTIAL_EXACT = setOf("wzws_sid", "hmaccount")
+    /**
+     * 风控盾凭证外的噪声 cookie。
+     * wzws_sid 是盾校验通过凭证（问答盾解算成功后下发），必须随 jar/WebView 保留，
+     * 否则每次过盾后都被丢弃，会导致重复过盾甚至被判定风控。
+     */
+    private val NON_CREDENTIAL_EXACT = setOf("hmaccount")
 
     
     private val NON_CREDENTIAL_PREFIX = listOf("hm_lvt_", "hm_lpvt_")

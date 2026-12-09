@@ -5,8 +5,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import okhttp3.FormBody
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.greenrobot.eventbus.EventBus
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
@@ -20,6 +22,7 @@ import top.easelink.lcg.ui.main.source.checkMessages
 import top.easelink.lcg.ui.main.source.extractFormHash
 import top.easelink.lcg.utils.WebsiteConstant
 import top.easelink.lcg.utils.WebsiteConstant.SERVER_BASE_URL
+import top.easelink.lcg.utils.WafSolver
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.util.concurrent.TimeUnit
@@ -84,7 +87,15 @@ object JsoupClient : ApiRequest {
     override suspend fun sendGetRequestWithUrl(url: String): Document = sendGetRequestWithUrl(url, enableWafPopup = true)
 
     @Throws(SocketTimeoutException::class, IOException::class)
-    suspend fun sendGetRequestWithUrl(url: String, enableWafPopup: Boolean): Document {
+    suspend fun sendGetRequestWithUrl(url: String, enableWafPopup: Boolean): Document =
+        sendGetRequestWithUrl(url, enableWafPopup, silentAttempted = false)
+
+    @Throws(SocketTimeoutException::class, IOException::class)
+    private suspend fun sendGetRequestWithUrl(
+        url: String,
+        enableWafPopup: Boolean,
+        silentAttempted: Boolean
+    ): Document {
         var retryCount = 0
         var html: String
         while (true) {
@@ -109,10 +120,14 @@ object JsoupClient : ApiRequest {
             }
         }
 
-        if (top.easelink.lcg.utils.WafSolver.isWafPage(html)) {
-            if (!enableWafPopup || url.contains("home.php?mod=task")) throw NetworkException.WafBlocked("WAF_VERIFICATION_REQUIRED")
+        if (WafSolver.isWafPage(html)) {
+            // 问答式盾可本地解算：先静默过一次，成功则带新 cookie 重试原请求，全程不打扰用户
+            if (!silentAttempted && solveWafSilently(html)) {
+                return sendGetRequestWithUrl(url, enableWafPopup, silentAttempted = true)
+            }
+            if (!enableWafPopup) throw NetworkException.WafBlocked("WAF_VERIFICATION_REQUIRED")
             EventBus.getDefault().post(WafVerificationEvent(url))
-            if (WafGate.awaitVerification() != null) return sendGetRequestWithUrl(url, false)
+            if (WafGate.awaitVerification() != null) return sendGetRequestWithUrl(url, false, silentAttempted = true)
             else throw NetworkException.WafBlocked("验证超时或被取消，无法绕过 WAF")
         }
 
@@ -124,7 +139,15 @@ object JsoupClient : ApiRequest {
     @Throws(SocketTimeoutException::class, IOException::class)
     override suspend fun sendPostRequestWithUrl(url: String, form: MutableMap<String, String>?): Document = sendPostRequestWithUrl(url, form, enableWafPopup = true)
 
-    suspend fun sendPostRequestWithUrl(url: String, form: MutableMap<String, String>?, enableWafPopup: Boolean): Document {
+    suspend fun sendPostRequestWithUrl(url: String, form: MutableMap<String, String>?, enableWafPopup: Boolean): Document =
+        sendPostRequestWithUrl(url, form, enableWafPopup, silentAttempted = false)
+
+    private suspend fun sendPostRequestWithUrl(
+        url: String,
+        form: MutableMap<String, String>?,
+        enableWafPopup: Boolean,
+        silentAttempted: Boolean
+    ): Document {
         val builder = FormBody.Builder(charset("GBK"))
         form?.forEach { (k, v) -> builder.add(k, v) }
         
@@ -152,16 +175,50 @@ object JsoupClient : ApiRequest {
             }
         }
 
-        if (top.easelink.lcg.utils.WafSolver.isWafPage(html)) {
-            if (!enableWafPopup || url.contains("home.php?mod=task")) throw NetworkException.WafBlocked("WAF_VERIFICATION_REQUIRED")
+        if (WafSolver.isWafPage(html)) {
+            if (!silentAttempted && solveWafSilently(html)) {
+                return sendPostRequestWithUrl(url, form, enableWafPopup, silentAttempted = true)
+            }
+            if (!enableWafPopup) throw NetworkException.WafBlocked("WAF_VERIFICATION_REQUIRED")
             EventBus.getDefault().post(WafVerificationEvent(url))
-            if (WafGate.awaitVerification() != null) return sendPostRequestWithUrl(url, form, false)
+            if (WafGate.awaitVerification() != null) return sendPostRequestWithUrl(url, form, false, silentAttempted = true)
             else throw NetworkException.WafBlocked("验证超时或被取消，无法绕过 WAF")
         }
 
         val doc = Jsoup.parse(html, url)
         checkResponse(doc)
         return doc
+    }
+
+    /**
+     * 本地解算问答式创宇盾：按挑战页参数生成应答并 POST 到校验接口。
+     * 校验通过时服务端下发 wzws_sid，由 CookieJar 自动保存，随后重试原请求即可放行。
+     */
+    private fun solveWafSilently(html: String): Boolean {
+        val challenge = WafSolver.parseChallenge(html) ?: run {
+            Timber.d("WAF 页面缺少问答参数，跳过静默解算")
+            return false
+        }
+        return runCatching {
+            val payload = WafSolver.buildSilentPayload(challenge, System.currentTimeMillis())
+            val apiUrl = if (challenge.verifyApi.startsWith("http")) {
+                challenge.verifyApi
+            } else {
+                SERVER_BASE_URL.trimEnd('/') + "/" + challenge.verifyApi.trimStart('/')
+            }
+            val request = Request.Builder()
+                .url(apiUrl)
+                .post(payload.toRequestBody("application/x-www-form-urlencoded".toMediaType()))
+                .build()
+            val body = okHttpClient.newCall(request).execute().use { it.body?.string().orEmpty() }
+            val solved = WafSolver.isSilentSolveSuccess(body)
+            if (solved) Timber.d("WAF 静默解算通过")
+            else Timber.w("WAF 静默解算未通过: %s", body.take(32))
+            solved
+        }.getOrElse {
+            Timber.w(it, "WAF 静默解算异常")
+            false
+        }
     }
 
     fun forceReleasePendingVerification() { WafGate.forceRelease() }

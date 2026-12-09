@@ -21,7 +21,8 @@ class CredentialRulesTest {
 
     @Test
     fun isNonCredential_matchesVisitorAndTrackerCookies() {
-        assertTrue(CredentialRules.isNonCredential("wzws_sid"))
+        // wzws_sid 是问答盾校验通过凭证，必须保留才能续跑请求，不再按噪声 cookie 丢弃
+        assertFalse(CredentialRules.isNonCredential("wzws_sid"))
         assertTrue(CredentialRules.isNonCredential("hmaccount"))
         assertTrue(CredentialRules.isNonCredential("Hm_lvt_12345"))
         assertTrue(CredentialRules.isNonCredential("hm_lpvt_67890"))
@@ -37,6 +38,12 @@ class CredentialRulesTest {
         assertFalse(CredentialRules.isNonCredential("htVC_2132_saltkey"))
         assertFalse(CredentialRules.isNonCredential("auth"))
         assertFalse(CredentialRules.isNonCredential("saltkey"))
+    }
+
+    @Test
+    fun wzwsSid_isPersistedButNotLoginCredential() {
+        assertFalse(CredentialRules.isNonCredential("wzws_sid"))
+        assertEquals("sid", CredentialRules.baseName("wzws_sid"))
     }
 
     @Test
